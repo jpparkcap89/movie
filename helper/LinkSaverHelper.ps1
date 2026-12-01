@@ -206,13 +206,17 @@ if ($Setup -or $Register) {
   try { Invoke-Api 'stats' | Out-Null; Write-Host '웹 앱 연결 확인: 정상' -ForegroundColor Green }
   catch { Write-Host "웹 앱 연결 실패: $($_.Exception.Message)" -ForegroundColor Red; return }
 
-  $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  $action  = New-ScheduledTaskAction -Execute $ps -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f $MyInvocation.MyCommand.Path)
-  $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Hours 1)
+  # 1분마다 실행해도 화면에 창이 깜빡이지 않도록 VBScript로 숨겨서 띄웁니다
+  $ps  = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  $vbs = Join-Path $Here 'run-hidden.vbs'
+  $cmd = '"{0}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{1}"' -f $ps, $MyInvocation.MyCommand.Path
+  Set-Content -Path $vbs -Encoding Unicode -Value ('CreateObject("WScript.Shell").Run "{0}", 0, False' -f $cmd.Replace('"', '""'))
+  $action  = New-ScheduledTaskAction -Execute (Join-Path $env:WINDIR 'System32\wscript.exe') -Argument ('"{0}"' -f $vbs)
+  $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
   $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
   Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
-    -Description '링크 저장소: YouTube 대기열을 1시간마다 확인해 드라이브에 올립니다.' -Force | Out-Null
-  Write-Host "1시간마다 자동으로 실행되도록 작업 스케줄러에 '$TaskName'을 등록했습니다." -ForegroundColor Green
+    -Description '링크 저장소: 영상 대기열을 1분마다 확인해 드라이브에 올립니다.' -Force | Out-Null
+  Write-Host "1분마다 대기열을 확인하도록 작업 스케줄러에 '$TaskName'을 등록했습니다. (창은 뜨지 않습니다)" -ForegroundColor Green
   Write-Host '해제하려면: powershell -ExecutionPolicy Bypass -File LinkSaverHelper.ps1 -Unregister'
   return
 }
