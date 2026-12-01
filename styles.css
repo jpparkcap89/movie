@@ -54,6 +54,9 @@ body {
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ink); font-weight: 800; font-size: 17px; }
 .mark { width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(135deg, #3b63f6, #8e9cff); color: #fff; font-size: 20px; font-weight: 800; box-shadow: 0 10px 25px rgba(59, 99, 246, .28); }
 .tag { font-size: 13px; font-weight: 650; color: var(--muted); }
+.top-right { display: flex; align-items: center; gap: 12px; }
+.drive-link { height: 40px; padding: 0 14px; font-size: 14px; text-decoration: none; white-space: nowrap; }
+@media (max-width: 520px) { .top-right .tag { display: none; } }
 
 /* 첫 화면 */
 .page { padding-top: 36px; padding-bottom: 80px; animation: pageIn .5s ease both; }
