@@ -8,7 +8,7 @@
   한 번 실행:  powershell -ExecutionPolicy Bypass -File LinkSaverHelper.ps1
 #>
 param(
-  [switch]$Setup,           # 비밀 키 입력 + 5분마다 자동 실행 등록
+  [switch]$Setup,           # 비밀 키 입력 + 1시간마다 자동 실행 등록
   [switch]$Register,        # 저장된 키로 연결 확인 + 자동 실행 등록만
   [switch]$Unregister       # 자동 실행 해제
 )
@@ -208,11 +208,11 @@ if ($Setup -or $Register) {
 
   $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $action  = New-ScheduledTaskAction -Execute $ps -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f $MyInvocation.MyCommand.Path)
-  $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
+  $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Hours 1)
   $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 2) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
   Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings `
-    -Description '링크 저장소: YouTube 대기열을 5분마다 확인해 드라이브에 올립니다.' -Force | Out-Null
-  Write-Host "5분마다 자동으로 실행되도록 작업 스케줄러에 '$TaskName'을 등록했습니다." -ForegroundColor Green
+    -Description '링크 저장소: YouTube 대기열을 1시간마다 확인해 드라이브에 올립니다.' -Force | Out-Null
+  Write-Host "1시간마다 자동으로 실행되도록 작업 스케줄러에 '$TaskName'을 등록했습니다." -ForegroundColor Green
   Write-Host '해제하려면: powershell -ExecutionPolicy Bypass -File LinkSaverHelper.ps1 -Unregister'
   return
 }
