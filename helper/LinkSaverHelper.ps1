@@ -209,7 +209,9 @@ if ($Setup -or $Register) {
   # 1분마다 실행해도 화면에 창이 깜빡이지 않도록 VBScript로 숨겨서 띄웁니다
   $ps  = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
   $vbs = Join-Path $Here 'run-hidden.vbs'
-  $cmd = '"{0}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{1}"' -f $ps, $MyInvocation.MyCommand.Path
+  # conhost --headless: 콘솔 창을 아예 만들지 않습니다 (Windows Terminal이 기본 터미널이어도 깜빡이지 않음)
+  $conhost = Join-Path $env:WINDIR 'System32\conhost.exe'
+  $cmd = '"{0}" --headless "{1}" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{2}"' -f $conhost, $ps, $MyInvocation.MyCommand.Path
   Set-Content -Path $vbs -Encoding Unicode -Value ('CreateObject("WScript.Shell").Run "{0}", 0, False' -f $cmd.Replace('"', '""'))
   $action  = New-ScheduledTaskAction -Execute (Join-Path $env:WINDIR 'System32\wscript.exe') -Argument ('"{0}"' -f $vbs)
   $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1)
