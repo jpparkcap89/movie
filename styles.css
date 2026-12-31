@@ -159,11 +159,16 @@ dialog code { font-size: 13px; background: #e8eefc; padding: 1px 6px; border-rad
 .cn-close { display: none; position: absolute; left: 14px; top: 14px; z-index: 2; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(16, 24, 43, .72); color: #fff; font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
 .cn-screen:fullscreen { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; background: #000; }
 .cn-screen:fullscreen .cn-close, .cn-fill .cn-close { display: block; }
-.cn-fill, .cn-fill body { overflow: hidden; }
-.cn-fill .cn-player { backdrop-filter: none; -webkit-backdrop-filter: none; } /* 흐림 효과가 있으면 화면 가득 펼칠 수 없습니다 */
-.cn-fill .cn-screen { position: fixed; left: 0; top: 0; z-index: 1000; width: 100vw; height: 100vh; height: 100dvh; max-height: none; aspect-ratio: auto; border-radius: 0; background: #000; }
+.cn-tip { display: none; }
+/* 아이폰용: 재생 창만 남기고 모두 숨깁니다. 회전·흐림·둥근 모서리는 사파리에서 검은 화면과 잔상을 만들어 쓰지 않습니다 */
+.cn-fill, .cn-fill body { overflow: hidden; background: #000; }
+.cn-fill :is(.blobs, .top, .foot, .cn-hero, .cn-now, .cn-side, .cn-sec, #toasts) { display: none; }
+.cn-fill .cn-player { padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.cn-fill .cn-screen { position: fixed; inset: 0; z-index: 1000; width: auto; height: auto; max-height: none; aspect-ratio: auto; border-radius: 0; overflow: visible; background: #000; }
+.cn-fill .cn-close { background: #24324a; }
 @media (orientation: portrait) {
-  .cn-turn .cn-screen { width: 100vh; width: 100dvh; height: 100vw; transform: translateX(100vw) rotate(90deg); transform-origin: 0 0; }
+  .cn-fill.cn-wide .cn-tip { display: block; position: absolute; left: 0; right: 0; bottom: 48px; margin: 0; text-align: center; color: #cbd5e1; font-size: 14px; pointer-events: none; }
+  .cn-fill.cn-wide .cn-screen iframe { height: calc(100% - 200px); margin-top: 76px; }
 }
 .cn-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; font-size: 14px; font-weight: 650; }
 .cn-links a { color: var(--primary); }
