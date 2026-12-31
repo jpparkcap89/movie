@@ -465,13 +465,42 @@ function queueAdd_(ip, body) {
   const before = stats_(ip);
   if (before.myCount >= CONFIG.PER_IP_DAILY) throw new Error('오늘 받을 수 있는 횟수(' + CONFIG.PER_IP_DAILY + '회)를 모두 썼어요.');
 
-  const sh = queueSheet_();
-  const dup = queueRows_(sh).find(r => r[Q.URL - 1] === url && (r[Q.STATE - 1] === '대기' || r[Q.STATE - 1] === '처리 중'));
-  if (dup) return { ok: true, mode: 'queued', id: dup[Q.ID - 1], duplicate: true, stats: stats_(ip) };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000); // 거의 동시에 두 번 눌러도 한 번만 들어가게 합니다
+  try {
+    const sh = queueSheet_(), rows = queueRows_(sh), key = postKey_(url);
+    const dup = rows.find(r => postKey_(r[Q.URL - 1]) === key && (r[Q.STATE - 1] === '대기' || r[Q.STATE - 1] === '처리 중'));
+    if (dup) return { ok: true, mode: 'queued', id: dup[Q.ID - 1], duplicate: true, stats: stats_(ip) };
+    const saved = savedFile_(rows, key);
+    if (saved) return { ok: true, mode: 'saved', duplicate: true, fileId: saved, url: 'https://drive.google.com/file/d/' + saved + '/view', stats: stats_(ip) };
 
-  const id = Utilities.getUuid().slice(0, 8);
-  sh.appendRow([id, new Date(), '대기', url, String(body.title || '').slice(0, 200), '', '', '', '']);
-  return { ok: true, mode: 'queued', id: id, stats: stats_(ip) };
+    const id = Utilities.getUuid().slice(0, 8);
+    sh.appendRow([id, new Date(), '대기', url, String(body.title || '').slice(0, 200), '', '', '', '']);
+    SpreadsheetApp.flush();
+    return { ok: true, mode: 'queued', id: id, stats: stats_(ip) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 같은 게시물인지 비교하는 값: 추적용 꼬리표와 www·m 같은 앞머리를 떼고 봅니다 */
+function postKey_(url) {
+  const u = String(url || '').trim();
+  const yt = /(?:[?&]v=|youtu\.be\/|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/.exec(u);
+  if (yt && /youtu/.test(hostOf_(u))) return 'youtube:' + yt[1];
+  const id = /[?&](?:v|story_fbid|fbid)=([\w-]+)/.exec(u);
+  return hostOf_(u).replace(/^(www|m|web|mbasic)\./, '') + (u.replace(/^https?:\/\/[^\/]+/, '').split(/[?#]/)[0].replace(/\/+$/, '')) + (id ? '?' + id[1] : '');
+}
+
+/** 이미 저장한 게시물이면 그 드라이브 파일 ID를 돌려줍니다. 파일을 지웠으면 다시 받을 수 있게 빈 값을 줍니다 */
+function savedFile_(rows, key) {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (rows[i][Q.STATE - 1] !== '완료' || postKey_(rows[i][Q.URL - 1]) !== key) continue;
+    const m = /\/d\/([\w-]+)/.exec(String(rows[i][Q.FILE - 1]));
+    if (!m) continue;
+    try { if (!DriveApp.getFileById(m[1]).isTrashed()) return m[1]; } catch (e) { /* 완전히 지워진 파일 */ }
+  }
+  return '';
 }
 
 function queueTake_() {
@@ -487,6 +516,15 @@ function queueTake_() {
       const state = r[Q.STATE - 1];
       const since = r[Q.DONE - 1] instanceof Date ? r[Q.DONE - 1].getTime() : 0;
       if (state === '대기' || (state === '처리 중' && now - since > QUEUE_STALE_MS)) {
+        // 그사이 같은 게시물이 저장됐거나 처리 중이면 받지 않고 대기열에서 뺍니다
+        const key = postKey_(r[Q.URL - 1]);
+        const twin = rows.some((x, k) => k !== i && x[Q.STATE - 1] === '처리 중' && postKey_(x[Q.URL - 1]) === key);
+        if (state === '대기' && (twin || savedFile_(rows, key))) {
+          sh.getRange(i + 2, Q.STATE).setValue('중복');
+          sh.getRange(i + 2, Q.NOTE, 1, 2).setValues([['이미 저장했거나 처리 중인 게시물이라 건너뛰었습니다', new Date()]]);
+          return;
+        }
+        r[Q.STATE - 1] = '처리 중';
         sh.getRange(i + 2, Q.STATE).setValue('처리 중');
         sh.getRange(i + 2, Q.DONE).setValue(new Date());
         jobs.push({ id: r[Q.ID - 1], url: r[Q.URL - 1], title: r[Q.TITLE - 1] });

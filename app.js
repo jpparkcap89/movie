@@ -201,6 +201,13 @@
       }
       try {
         const r = await api('queue', { url: item.url, title: current.title });
+        if (r.mode === 'saved') {
+          btn.finish('이미 저장됨');
+          showLink(r.url, '드라이브에서 열기 ↗');
+          setStatus('이미 저장한 영상이라 다시 받지 않았습니다. 다시 받으려면 드라이브에서 파일을 지운 뒤 저장해 주세요.');
+          toast.show('이미 저장한 영상입니다', { action: { label: '보기', onClick: () => { location.hash = '#/watch/' + r.fileId; } } });
+          return;
+        }
         btn.finish('대기열에 추가됨');
         if (window.CINEMA) CINEMA.expect(); // 도우미가 올리면 상영관 목록에 저절로 나타납니다
         setStatus(r.duplicate
