@@ -35,6 +35,7 @@ window.CINEMA = (() => {
   }
 
   /* ── 그리기 ── */
+  // 아이폰에서 새 탭으로 열면 드라이브 앱이 뜬 뒤 빈 탭(about:blank)이 남아, 아이폰은 같은 탭에서 엽니다
   function draw() {
     if (where().page !== 'cinema' || loading && !videos) return;
     if (!videos) {
@@ -61,7 +62,7 @@ window.CINEMA = (() => {
       screen.innerHTML = '<iframe title="' + esc(v.title) + '" src="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/preview" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe><button type="button" class="cn-close" data-a="close" aria-label="전체 화면 닫기">✕</button><p class="cn-tip">폰을 가로로 돌리면 크게 볼 수 있습니다</p>';
     }
     const src = /^https:\/\//.test(v.sourceUrl) ? '<a href="' + esc(v.sourceUrl) + '" target="_blank" rel="noopener noreferrer">원본 게시물 ↗</a>' : '';
-    $('.cn-now', box).innerHTML = '<div><p class="cn-p">' + esc(info(v)) + '</p><h2>' + esc(v.title) + '</h2><p class="cn-links"><a href="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/view" target="_blank" rel="noopener noreferrer">드라이브에서 열기 ↗</a>' + src + '</p></div>' +
+    $('.cn-now', box).innerHTML = '<div><p class="cn-p">' + esc(info(v)) + '</p><h2>' + esc(v.title) + '</h2><p class="cn-links"><a href="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/view"' + (iphone ? '' : ' target="_blank"') + ' rel="noopener noreferrer">드라이브에서 열기 ↗</a>' + src + '</p></div>' +
       '<div class="cn-btns"><button type="button" class="btn-primary cn-full" data-a="full">⛶ 전체 화면</button><button type="button" class="btn-glass" data-go="' + (i - 1) + '"' + (i ? '' : ' disabled') + '>← 이전</button><button type="button" class="btn-glass" data-go="' + (i + 1) + '"' + (i < videos.length - 1 ? '' : ' disabled') + '>다음 →</button></div>';
     $('.cn-side small', box).textContent = videos.length + '편';
     const list = $('.cn-list', box);
