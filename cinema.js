@@ -8,9 +8,9 @@ window.CINEMA = (() => {
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let videos = null, fresh = false, loading = false, query = '', bad = null;
 
-  /* 파일 이름에서 "조회 1.7만회 · 공감 396개 _ " 앞부분과 [영상 ID].mp4를 떼어 읽기 좋은 제목으로 만듭니다 */
+  /* 파일 이름에서 깨진 이모지(사용자 정의 영역 글자)와 "조회 1.7만회 · 공감 396개 _ " 앞부분과 [영상 ID].mp4를 떼어 읽기 좋은 제목으로 만듭니다 */
   function titleOf(v) {
-    const t = v.name.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/\s*\[(video|[\w-]{11})\]$/, '')
+    const t = v.name.replace(/[\uE000-\uF8FF]\uFE0F?/g, '').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/\s*\[(video|[\w-]{11})\]$/, '')
       .replace(/^조회\s[^_]*?_\s*/, '').replace(/\s*_[\s_]*/g, ' · ').replace(/^[\s·]+|[\s·]+$/g, '').replace(/\s{2,}/g, ' ');
     const m = /^(instagram|threads|facebook|youtube) · (\d{4})(\d\d)(\d\d) · \d{6}$/.exec(t);
     return m ? NAME[m[1]] + ' 영상 ' + [m[2], +m[3], +m[4]].join('. ') + '.' : t || v.name;
