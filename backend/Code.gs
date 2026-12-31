@@ -268,6 +268,7 @@ function saveToDrive_(ip, body) {
       name = fileName_(platform, mime, type);
       const file = folder.createFile(blob.setName(name));
       const size = blob.getBytes().length;
+      if (type === 'video') shareVideo_(file.getId());
       const stats = record_(ip, platform, type, size, 'drive', sourceUrl);
       return { ok: true, mode: 'drive', fileId: file.getId(), url: file.getUrl(), name: name, bytes: size, stats: stats };
     }
@@ -302,6 +303,7 @@ function saveToDrive_(ip, body) {
   }
 
   if (!fileId) throw new Error('드라이브 업로드가 끝나지 않았어요.');
+  if (type === 'video') shareVideo_(fileId);
   const stats = record_(ip, platform, type, total, 'drive', sourceUrl);
   return {
     ok: true, mode: 'drive', fileId: fileId, name: name, bytes: total,
@@ -352,6 +354,33 @@ function formatMiB_(n) {
 }
 
 /* ───────────────────────── 상영관 ───────────────────────── */
+
+/** 폰의 상영관에서도 재생되도록 저장 폴더의 영상 파일 하나만 '링크가 있는 모든 사용자: 보기'로 바꿉니다. 폴더는 공유하지 않습니다. */
+function shareVideo_(fileId) {
+  try {
+    const file = DriveApp.getFileById(fileId);
+    if (!/^video\//.test(file.getMimeType())) return false;
+    const folderId = driveFolder_().getId();
+    const parents = file.getParents();
+    let inside = false;
+    while (parents.hasNext()) if (parents.next().getId() === folderId) inside = true;
+    if (!inside) return false; // 저장 폴더 밖의 파일은 절대 공유하지 않습니다
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return true;
+  } catch (e) {
+    console.warn('영상 공유 설정 실패: ' + e.message); // 저장 자체는 성공으로 둡니다
+    return false;
+  }
+}
+
+/** 편집기에서 직접 실행: 저장 폴더에 이미 있는 영상을 모두 공유합니다. 하나라도 실패하면 거기서 멈춥니다. */
+function shareSavedVideos() {
+  const list = library_();
+  list.forEach((v, i) => {
+    if (!shareVideo_(v.id)) throw new Error((i + 1) + '번째 영상에서 멈췄어요: ' + v.name);
+  });
+  Logger.log('공유 완료: ' + list.length + '편');
+}
 
 /** 저장 폴더에 바로 들어 있는 영상을 최신순으로 돌려줍니다. 공유 설정은 바꾸지 않습니다. */
 function library_() {
@@ -490,6 +519,7 @@ function queueDone_(ip, body) {
   const job = queueFind_(sh, String(body.id || ''));
   const r = job.row;
   if (body.ok) {
+    if (body.fileId) shareVideo_(String(body.fileId));
     const fileUrl = body.fileId ? 'https://drive.google.com/file/d/' + body.fileId + '/view' : '';
     const bytes = Number(body.bytes) || 0;
     sh.getRange(r, Q.STATE, 1, 1).setValue('완료');
