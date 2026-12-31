@@ -6,6 +6,9 @@ window.CINEMA = (() => {
   const $ = (s, r) => (r || document).querySelector(s);
   const box = $('#cinema'), setMenu = LUI.menu($('#menu'));
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let mediaKey = '', next = true, wantPlay = false;
+  const failed = {}; // 자체 재생기로 열리지 않아 드라이브 창으로 바꾼 영상
+  try { next = localStorage.getItem('linkSaver.next') !== '0'; } catch (e) { /* 기본값 사용 */ }
   let videos = null, fresh = false, loading = false, query = '', bad = null;
 
   /* 파일 이름에서 깨진 이모지(사용자 정의 영역 글자)와 "조회 1.7만회 · 공감 396개 _ " 앞부분과 [영상 ID].mp4를 떼어 읽기 좋은 제목으로 만듭니다 */
@@ -51,16 +54,22 @@ window.CINEMA = (() => {
     const id = where().id, i = Math.max(0, videos.findIndex((v) => v.id === id)), v = videos[i];
     // 같은 영상을 보고 있으면 재생이 끊기지 않게 재생 창은 그대로 둡니다
     if (!$('.cn-player', box)) {
-      box.innerHTML = '<section class="glass cn-player"><div><div class="cn-screen"></div><div class="cn-now"></div></div><aside class="cn-side"><h3>재생 목록 <small></small></h3><div class="cn-list"></div></aside></section>' +
+      box.innerHTML = '<section class="glass cn-player"><div><div class="cn-screen"></div><div class="cn-now"></div></div><aside class="cn-side"><div class="cn-side-h"><h3>재생 목록 <small></small></h3><label class="cn-next"><input type="checkbox"> 이어서 재생</label></div><div class="cn-list"></div></aside></section>' +
         '<section class="cn-sec"><p class="kicker">LIBRARY</p><h2>🗂️ 저장한 영상 모두 보기</h2><div class="cn-find"><input type="search" placeholder="제목으로 검색" aria-label="제목으로 검색"><button type="button" class="btn-glass" data-a="reload">🔄 새로고침</button></div><div class="cn-grid"></div></section>';
+      const nx = $('.cn-next input', box);
+      nx.checked = next;
+      nx.onchange = () => { next = nx.checked; try { localStorage.setItem('linkSaver.next', next ? '1' : '0'); } catch (e) { /* 이번에만 적용 */ } };
       $('.cn-find input', box).value = query;
       $('.cn-find input', box).oninput = function () { query = this.value; grid(); };
     }
     const screen = $('.cn-screen', box);
-    if (screen.dataset.id !== v.id) {
-      screen.dataset.id = v.id;
-      screen.innerHTML = '<iframe title="' + esc(v.title) + '" src="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/preview" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe><button type="button" class="cn-close" data-a="close" aria-label="전체 화면 닫기">✕</button><p class="cn-tip">폰을 가로로 돌리면 크게 볼 수 있습니다</p>';
+    const native = !!mediaKey && !failed[v.id], mode = v.id + (native ? '|v' : '|d');
+    if (screen.dataset.id !== mode) {
+      screen.dataset.id = mode;
+      if (native) playNative(screen, v); else playDrive(screen, v);
     }
+    wantPlay = false;
+    $('.cn-next', box).hidden = !mediaKey;
     const src = /^https:\/\//.test(v.sourceUrl) ? '<a href="' + esc(v.sourceUrl) + '" target="_blank" rel="noopener noreferrer">원본 게시물 ↗</a>' : '';
     $('.cn-now', box).innerHTML = '<div><p class="cn-p">' + esc(info(v)) + '</p><h2>' + esc(v.title) + '</h2><p class="cn-links"><a href="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/view"' + (iphone ? '' : ' target="_blank"') + ' rel="noopener noreferrer">드라이브에서 열기 ↗</a>' + src + '</p></div>' +
       '<div class="cn-btns"><button type="button" class="btn-primary cn-full" data-a="full">⛶ 전체 화면</button><button type="button" class="btn-glass" data-go="' + (i - 1) + '"' + (i ? '' : ' disabled') + '>← 이전</button><button type="button" class="btn-glass" data-go="' + (i + 1) + '"' + (i < videos.length - 1 ? '' : ' disabled') + '>다음 →</button></div>';
@@ -70,6 +79,37 @@ window.CINEMA = (() => {
     const on = $('[aria-current]', list);
     list.scrollTop = on.offsetTop - 8;
     grid();
+  }
+  function playDrive(screen, v) {
+    screen.innerHTML = '<iframe title="' + esc(v.title) + '" src="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/preview" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe><button type="button" class="cn-close" data-a="close" aria-label="전체 화면 닫기">✕</button><p class="cn-tip">폰을 가로로 돌리면 크게 볼 수 있습니다</p>';
+  }
+  /* 자체 재생기: playsinline을 넣지 않아 아이폰에서는 재생하면 기본 전체 화면으로 열립니다.
+     다음 영상도 같은 <video>에 이어 틀어 전체 화면과 재생 허용이 유지되게 합니다 */
+  function playNative(screen, v) {
+    let el = $('video', screen);
+    if (!el) {
+      screen.innerHTML = '<video controls preload="metadata"></video>';
+      el = $('video', screen);
+      const bad = () => {
+        const id = el.dataset.id;
+        if (!el.isConnected || !el.getAttribute('src') || failed[id]) return;
+        failed[id] = true;
+        if (document.fullscreenElement === el) document.exitFullscreen();
+        APP.toast.show('이 영상은 드라이브 재생 창으로 보여 드립니다');
+        draw();
+      };
+      el.addEventListener('error', bad);
+      el.addEventListener('loadedmetadata', () => { if (!el.videoWidth) bad(); }); // 소리만 풀리는 형식
+      el.addEventListener('ended', () => {
+        const i = videos.findIndex((x) => x.id === el.dataset.id);
+        if (next && i >= 0 && i < videos.length - 1) { wantPlay = true; location.hash = link(videos[i + 1]); }
+      });
+    }
+    el.dataset.id = v.id;
+    el.title = v.title;
+    el.poster = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(v.id) + '&sz=w1280';
+    el.src = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(v.id) + '?alt=media&key=' + encodeURIComponent(mediaKey);
+    if (wantPlay) { const p = el.play(); if (p) p.catch(() => { /* 막히면 직접 재생을 누릅니다 */ }); }
   }
   function grid() {
     const k = query.trim().toLowerCase(), l = videos.filter((v) => !k || (v.title + ' ' + (NAME[v.platform] || '')).toLowerCase().includes(k));
@@ -82,7 +122,7 @@ window.CINEMA = (() => {
     if (loading) return;
     if (!APP.hasKey()) { videos = null; draw(); return; }
     loading = true; bad = null;
-    if (!videos) { try { const c = JSON.parse(localStorage.getItem(CACHE)); if (Array.isArray(c)) take(c); } catch (e) { /* 저장된 목록 없음 */ } }
+    if (!videos) { try { const c = JSON.parse(localStorage.getItem(CACHE)); if (c && Array.isArray(c.videos)) { mediaKey = c.key || ''; take(c.videos); } } catch (e) { /* 저장된 목록 없음 */ } }
     let loader = null;
     if (videos) draw();
     else {
@@ -91,8 +131,8 @@ window.CINEMA = (() => {
     }
     try {
       const r = await APP.api('library');
-      take(r.videos); fresh = true;
-      try { localStorage.setItem(CACHE, JSON.stringify(r.videos)); } catch (e) { /* 다음에 다시 불러옵니다 */ }
+      mediaKey = r.mediaKey || ''; take(r.videos); fresh = true;
+      try { localStorage.setItem(CACHE, JSON.stringify({ videos: r.videos, key: mediaKey })); } catch (e) { /* 다음에 다시 불러옵니다 */ }
     } catch (e) {
       bad = /알 수 없는 요청/.test(e.message) ? new Error('Apps Script에 새 백엔드 코드를 넣고 새 버전으로 배포해야 상영관이 열립니다.') : e;
       if (!APP.hasKey()) { videos = null; try { localStorage.removeItem(CACHE); } catch (x) { /* 무시 */ } }
@@ -114,6 +154,16 @@ window.CINEMA = (() => {
   async function openFull() {
     const s = $('.cn-screen', box), img = $('.cn-row[aria-current] img', box);
     if (!s) return;
+    const el = $('video', s);
+    if (el) {
+      const p = el.play();
+      if (p) p.catch(() => { /* 막히면 직접 재생을 누릅니다 */ });
+      try {
+        if (el.requestFullscreen && !iphone) await el.requestFullscreen();
+        else if (el.webkitEnterFullscreen && el.readyState > 0) el.webkitEnterFullscreen(); // 아직 준비 전이면 재생과 함께 열립니다
+      } catch (e) { /* 재생 막대의 전체 화면 버튼을 쓸 수 있습니다 */ }
+      return;
+    }
     const tall = !!img && img.naturalHeight > img.naturalWidth; // 미리보기 그림으로 세로 영상인지 봅니다
     const go = !iphone && (s.requestFullscreen || s.webkitRequestFullscreen);
     if (go) {
@@ -144,12 +194,16 @@ window.CINEMA = (() => {
     document.title = (w.page === 'save' ? '저장하기' : '상영관') + ' · 링크 저장소';
     if (w.page === 'save') { // 화면을 떠나면 재생을 멈춥니다
       const s = $('.cn-screen', box);
+      const el = s && $('video', s);
+      if (el) { el.pause(); el.removeAttribute('src'); el.load(); }
       if (s) { s.innerHTML = ''; delete s.dataset.id; }
     } else if (fresh) draw(); else { draw(); load(); }
   }
   box.addEventListener('click', async (e) => {
+    if (e.target.closest('.cn-row, .cn-card')) wantPlay = true; // 목록에서 고르면 바로 재생합니다
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.go) wantPlay = true;
     if (b.dataset.go) location.hash = link(videos[+b.dataset.go]);
     if (b.dataset.a === 'full') openFull();
     if (b.dataset.a === 'close') closeFull();

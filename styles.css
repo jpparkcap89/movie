@@ -148,7 +148,7 @@ dialog code { font-size: 13px; background: #e8eefc; padding: 1px 6px; border-rad
 .cn-load { display: grid; place-items: center; padding: 30px 0; }
 .cn-player { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; padding: 20px; }
 .cn-screen { position: relative; aspect-ratio: 16 / 9; width: 100%; border-radius: 20px; overflow: hidden; background: #10182b; }
-.cn-screen iframe { display: block; width: 100%; height: 100%; border: 0; }
+.cn-screen :is(iframe, video) { display: block; width: 100%; height: 100%; border: 0; }
 .cn-now { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; padding: 16px 4px 2px; }
 .cn-now h2 { font-size: 21px; margin: 2px 0 0; overflow-wrap: anywhere; }
 .cn-p { margin: 0; color: var(--primary); font-size: 13px; font-weight: 750; }
@@ -173,7 +173,10 @@ dialog code { font-size: 13px; background: #e8eefc; padding: 1px 6px; border-rad
 .cn-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; font-size: 14px; font-weight: 650; }
 .cn-links a { color: var(--primary); }
 .cn-side { display: flex; flex-direction: column; min-width: 0; }
-.cn-side h3 { margin: 0 0 10px; font-size: 17px; }
+.cn-side-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.cn-next { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; color: var(--muted); cursor: pointer; }
+.cn-next input { width: 17px; height: 17px; margin: 0; accent-color: var(--primary); }
+.cn-side h3 { margin: 0; font-size: 17px; }
 .cn-side h3 small { color: var(--muted); font-weight: 600; font-size: 13px; }
 .cn-list { position: relative; display: grid; align-content: start; gap: 6px; overflow: auto; }
 .cn-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: center; padding: 7px; border-radius: 16px; color: var(--ink); text-decoration: none; transition: background-color .2s; }

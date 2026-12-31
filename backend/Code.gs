@@ -57,7 +57,11 @@ function doPost(e) {
       case 'drive':
         return json_(saveToDrive_(ip, body));
       case 'library':
-        return json_({ ok: true, videos: library_() });
+        return json_({
+          ok: true, videos: library_(),
+          // 자체 재생기용 API 키(드라이브 API 전용). 없으면 화면은 드라이브 재생 창을 씁니다
+          mediaKey: PropertiesService.getScriptProperties().getProperty('MEDIA_KEY') || '',
+        });
       case 'stats':
         return json_({ ok: true, stats: stats_(ip) });
       // ── PC 도우미용 (YouTube 영상) ──
