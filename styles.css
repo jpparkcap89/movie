@@ -144,10 +144,10 @@ dialog code { font-size: 13px; background: #e8eefc; padding: 1px 6px; border-rad
 @media (max-width: 760px) { .top { flex-wrap: wrap; } .menu.u039 { order: 3; } }
 .cn-hero { margin-bottom: 22px; }
 .cn-hero h1 { margin: 12px 0 0; font-size: clamp(26px, 4vw, 38px); line-height: 1.3; font-weight: 850; letter-spacing: -.028em; }
-.cinema.page { padding-top: 20px; }
+.cinema.page { padding-top: 20px; animation-fill-mode: backwards; }
 .cn-load { display: grid; place-items: center; padding: 30px 0; }
 .cn-player { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; padding: 20px; }
-.cn-screen { aspect-ratio: 16 / 9; width: 100%; border-radius: 20px; overflow: hidden; background: #10182b; }
+.cn-screen { position: relative; aspect-ratio: 16 / 9; width: 100%; border-radius: 20px; overflow: hidden; background: #10182b; }
 .cn-screen iframe { display: block; width: 100%; height: 100%; border: 0; }
 .cn-now { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; padding: 16px 4px 2px; }
 .cn-now h2 { font-size: 21px; margin: 2px 0 0; overflow-wrap: anywhere; }
@@ -155,6 +155,16 @@ dialog code { font-size: 13px; background: #e8eefc; padding: 1px 6px; border-rad
 .cn-btns { display: flex; gap: 8px; flex: none; }
 .cn-btns .btn-glass, .cn-find .btn-glass { height: 42px; padding: 0 16px; font-size: 14px; white-space: nowrap; }
 .cn-btns .btn-glass:disabled { opacity: .4; cursor: default; transform: none; }
+.cn-btns .cn-full { height: 42px; padding: 0 16px; font-size: 14px; white-space: nowrap; }
+.cn-close { display: none; position: absolute; left: 14px; top: 14px; z-index: 2; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(16, 24, 43, .72); color: #fff; font: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.cn-screen:fullscreen { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; border-radius: 0; background: #000; }
+.cn-screen:fullscreen .cn-close, .cn-fill .cn-close { display: block; }
+.cn-fill, .cn-fill body { overflow: hidden; }
+.cn-fill .cn-player { backdrop-filter: none; -webkit-backdrop-filter: none; } /* 흐림 효과가 있으면 화면 가득 펼칠 수 없습니다 */
+.cn-fill .cn-screen { position: fixed; left: 0; top: 0; z-index: 1000; width: 100vw; height: 100vh; height: 100dvh; max-height: none; aspect-ratio: auto; border-radius: 0; background: #000; }
+@media (orientation: portrait) {
+  .cn-turn .cn-screen { width: 100vh; width: 100dvh; height: 100vw; transform: translateX(100vw) rotate(90deg); transform-origin: 0 0; }
+}
 .cn-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; font-size: 14px; font-weight: 650; }
 .cn-links a { color: var(--primary); }
 .cn-side { display: flex; flex-direction: column; min-width: 0; }
@@ -193,7 +203,7 @@ dialog code { font-size: 13px; background: #e8eefc; padding: 1px 6px; border-rad
   .cn-list { flex: 1; min-height: 0; }
 }
 @media (max-width: 1024px) { .cn-player { grid-template-columns: minmax(0, 1fr); } .cn-list { max-height: 380px; } }
-@media (max-width: 600px) { .cn-player { padding: 12px; } .cn-now { flex-direction: column; } }
+@media (max-width: 600px) { .cn-player { padding: 12px; } .cn-now { flex-direction: column; } .cn-btns { order: -1; width: 100%; } .cn-btns > * { flex: 1 1 auto; } }
 
 @media (prefers-reduced-motion: reduce) {
   .blobs i, .page, .result { animation: none; }

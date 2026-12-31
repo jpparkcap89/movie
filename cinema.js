@@ -58,11 +58,11 @@ window.CINEMA = (() => {
     const screen = $('.cn-screen', box);
     if (screen.dataset.id !== v.id) {
       screen.dataset.id = v.id;
-      screen.innerHTML = '<iframe title="' + esc(v.title) + '" src="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/preview" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>';
+      screen.innerHTML = '<iframe title="' + esc(v.title) + '" src="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/preview" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe><button type="button" class="cn-close" data-a="close" aria-label="전체 화면 닫기">✕</button>';
     }
     const src = /^https:\/\//.test(v.sourceUrl) ? '<a href="' + esc(v.sourceUrl) + '" target="_blank" rel="noopener noreferrer">원본 게시물 ↗</a>' : '';
     $('.cn-now', box).innerHTML = '<div><p class="cn-p">' + esc(info(v)) + '</p><h2>' + esc(v.title) + '</h2><p class="cn-links"><a href="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/view" target="_blank" rel="noopener noreferrer">드라이브에서 열기 ↗</a>' + src + '</p></div>' +
-      '<div class="cn-btns"><button type="button" class="btn-glass" data-go="' + (i - 1) + '"' + (i ? '' : ' disabled') + '>← 이전</button><button type="button" class="btn-glass" data-go="' + (i + 1) + '"' + (i < videos.length - 1 ? '' : ' disabled') + '>다음 →</button></div>';
+      '<div class="cn-btns"><button type="button" class="btn-primary cn-full" data-a="full">⛶ 전체 화면</button><button type="button" class="btn-glass" data-go="' + (i - 1) + '"' + (i ? '' : ' disabled') + '>← 이전</button><button type="button" class="btn-glass" data-go="' + (i + 1) + '"' + (i < videos.length - 1 ? '' : ' disabled') + '>다음 →</button></div>';
     $('.cn-side small', box).textContent = videos.length + '편';
     const list = $('.cn-list', box);
     list.innerHTML = videos.map((x) => '<a class="cn-row" href="' + link(x) + '"' + (x === v ? ' aria-current="true"' : '') + '>' + art(x) + '<span><strong>' + esc(x.title) + '</strong><small>' + (x === v ? '지금 영상' : esc(date(x.createdAt))) + '</small></span></a>').join('');
@@ -102,9 +102,37 @@ window.CINEMA = (() => {
     draw();
   }
 
+  /* ── 전체 화면 ──
+     안드로이드·PC는 브라우저의 전체 화면을 쓰고, 지원하지 않는 아이폰은 재생 창을 화면 가득 펼칩니다.
+     세로로 든 폰에서는 가로 영상을 눕혀서 보여 줍니다. 재생 창을 옮기거나 다시 만들지 않아 재생이 이어집니다. */
+  const root = document.documentElement;
+  const inFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+  async function openFull() {
+    const s = $('.cn-screen', box), img = $('.cn-row[aria-current] img', box);
+    if (!s) return;
+    const tall = !!img && img.naturalHeight > img.naturalWidth; // 미리보기 그림으로 세로 영상인지 봅니다
+    const go = s.requestFullscreen || s.webkitRequestFullscreen;
+    if (go) {
+      try {
+        await go.call(s);
+        if (!tall && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => { /* 폰을 직접 돌리면 됩니다 */ });
+        return;
+      } catch (e) { /* 막힌 브라우저에서는 아래 방식으로 */ }
+    }
+    root.classList.add('cn-fill');
+    root.classList.toggle('cn-turn', !tall);
+    $('.cn-close', s).focus({ preventScroll: true });
+  }
+  function closeFull() {
+    if (inFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    root.classList.remove('cn-fill', 'cn-turn');
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('cn-fill')) closeFull(); });
+
   /* ── 화면 전환 ── */
   function route() {
     const w = where();
+    root.classList.remove('cn-fill', 'cn-turn');
     $('#page-cinema').hidden = w.page !== 'cinema';
     $('#page-save').hidden = w.page !== 'save';
     setMenu(w.page);
@@ -118,6 +146,8 @@ window.CINEMA = (() => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.go) location.hash = link(videos[+b.dataset.go]);
+    if (b.dataset.a === 'full') openFull();
+    if (b.dataset.a === 'close') closeFull();
     if (b.dataset.a === 'reload') { b.disabled = true; await load(); b.disabled = false; }
     if (b.dataset.a === 'key' && await APP.askKey()) load();
   });
