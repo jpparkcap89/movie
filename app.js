@@ -98,6 +98,7 @@
     $('s-count').textContent = s.myCount + '회';
     $('s-bytes').textContent = formatBytes(s.totalBytes);
     $('s-queue').textContent = (s.queued || 0) + '개';
+    if (s.queued && window.CINEMA) CINEMA.expect(); // 새로고침한 뒤에도 대기 중인 영상을 기다립니다
   }
 
   function setStatus(msg, isError) {
