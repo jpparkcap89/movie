@@ -73,7 +73,7 @@ window.CINEMA = (() => {
     wantPlay = false;
     $('.cn-next', box).hidden = !mediaKey;
     const src = /^https:\/\//.test(v.sourceUrl) ? '<a href="' + esc(v.sourceUrl) + '" target="_blank" rel="noopener noreferrer">원본 게시물 ↗</a>' : '';
-    $('.cn-now', box).innerHTML = '<div><p class="cn-p">' + esc(info(v)) + '</p><h2>' + esc(v.title) + '</h2><p class="cn-links"><a href="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/view"' + (iphone ? '' : ' target="_blank"') + ' rel="noopener noreferrer">드라이브에서 열기 ↗</a>' + src + '<button type="button" class="cn-reg" data-a="register" data-id="' + esc(v.id) + '">🎬 영상관에 등록</button></p></div>' +
+    $('.cn-now', box).innerHTML = '<div><p class="cn-p">' + esc(info(v)) + '</p><h2>' + esc(v.title) + '</h2><p class="cn-links"><a href="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/view"' + (iphone ? '' : ' target="_blank"') + ' rel="noopener noreferrer">드라이브에서 열기 ↗</a>' + src + '<a class="cn-reg" href="https://movie.cap89.com/#/admin?drive=' + encodeURIComponent(v.id) + '" target="_blank" rel="noopener" data-id="' + esc(v.id) + '">영상 등록 →</a></p></div>' +
       '<div class="cn-btns"><button type="button" class="btn-primary cn-full" data-a="full">⛶ 전체 화면</button><button type="button" class="btn-glass" data-go="' + (i - 1) + '"' + (i ? '' : ' disabled') + '>← 이전</button><button type="button" class="btn-glass" data-go="' + (i + 1) + '"' + (i < videos.length - 1 ? '' : ' disabled') + '>다음 →</button></div>';
     $('.cn-side small', box).textContent = videos.length + '편';
     const list = $('.cn-list', box);
@@ -215,24 +215,20 @@ window.CINEMA = (() => {
   }
   box.addEventListener('click', async (e) => {
     if (e.target.closest('.cn-row, .cn-card')) wantPlay = true; // 목록에서 고르면 바로 재생합니다
+    // 영상관 안에서 열렸으면 새 탭 대신 바깥 화면을 바로 등록 화면으로 바꿉니다
+    const reg = e.target.closest('.cn-reg');
+    if (reg && root.classList.contains('embed')) { e.preventDefault(); window.parent.postMessage({ linkSaver: 'register', id: reg.dataset.id }, 'https://movie.cap89.com'); return; }
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.go) wantPlay = true;
     if (b.dataset.go) location.hash = link(videos[+b.dataset.go]);
     if (b.dataset.a === 'full') openFull();
     if (b.dataset.a === 'close') closeFull();
-    if (b.dataset.a === 'register') register(b.dataset.id);
     if (b.dataset.a === 'reload') { b.disabled = true; await load(); b.disabled = false; }
     if (b.dataset.a === 'key' && await APP.askKey()) load();
   });
   window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
   route();
-
-  /* 영상관 등록 화면으로 넘깁니다. 영상관 안에서 열렸으면 바깥 화면에 알리고, 따로 열렸으면 새 탭으로 엽니다 */
-  function register(id) {
-    if (root.classList.contains('embed')) window.parent.postMessage({ linkSaver: 'register', id }, 'https://movie.cap89.com');
-    else window.open('https://movie.cap89.com/#/admin?drive=' + encodeURIComponent(id), '_blank', 'noopener');
-  }
 
   /* 새로 저장한 영상 확인: 다른 창에서 돌아왔을 때, 그리고 PC 도우미를 기다리는 동안 30초마다 */
   const check = (ms) => { if (!document.hidden && fresh && !loading && Date.now() - at > ms) load(true); };
