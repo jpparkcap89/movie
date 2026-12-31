@@ -229,6 +229,7 @@
         btn.finish('드라이브에 저장됨');
         showLink(r.url, '드라이브에서 열기 ↗');
         setStatus(r.name + ' (' + formatBytes(r.bytes) + ')를 드라이브에 저장했습니다.');
+        if (window.CINEMA) CINEMA.stale();
         toast.show('드라이브에 저장했습니다 · ' + formatBytes(r.bytes), {
           action: { label: '열기', onClick: () => window.open(r.url, '_blank', 'noopener') },
         });
@@ -279,8 +280,11 @@
 
   $('form').addEventListener('submit', analyze);
   $('paste').addEventListener('click', paste);
-  $('change-key').addEventListener('click', async () => { await askKey(); loadStats(); });
+  $('change-key').addEventListener('click', async () => { await askKey(); loadStats(); if (window.CINEMA) CINEMA.stale(); });
 
   if (!apiReady()) toast.show('config.js에 GAS 웹 앱 주소를 넣어야 동작합니다.', { type: 'err', life: 9000 });
   loadStats();
+
+  // 상영관(cinema.js)에서 함께 쓰는 기능
+  window.APP = { api, askKey, toast, formatBytes, hasKey: () => !!apiKey };
 })();

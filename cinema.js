@@ -1,0 +1,128 @@
+/* 상영관: 드라이브 저장 폴더의 영상을 골라 보는 첫 화면. 화면 전환(#/ 상영관, #/save 저장하기)도 여기서 맡습니다. */
+window.CINEMA = (() => {
+  'use strict';
+  const CACHE = 'linkSaver.library';
+  const NAME = { youtube: 'YouTube', instagram: 'Instagram', threads: 'Threads', facebook: 'Facebook' };
+  const $ = (s, r) => (r || document).querySelector(s);
+  const box = $('#cinema'), setMenu = LUI.menu($('#menu'));
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let videos = null, fresh = false, loading = false, query = '', bad = null;
+
+  /* 파일 이름에서 "조회 1.7만회 · 공감 396개 _ " 앞부분과 [영상 ID].mp4를 떼어 읽기 좋은 제목으로 만듭니다 */
+  function titleOf(v) {
+    const t = v.name.replace(/\.[a-z0-9]{2,4}$/i, '').replace(/\s*\[(video|[\w-]{11})\]$/, '')
+      .replace(/^조회\s[^_]*?_\s*/, '').replace(/\s*_[\s_]*/g, ' · ').replace(/^[\s·]+|[\s·]+$/g, '').replace(/\s{2,}/g, ' ');
+    const m = /^(instagram|threads|facebook|youtube) · (\d{4})(\d\d)(\d\d) · \d{6}$/.exec(t);
+    return m ? NAME[m[1]] + ' 영상 ' + [m[2], +m[3], +m[4]].join('. ') + '.' : t || v.name;
+  }
+  const time = (n) => {
+    if (!n) return '';
+    const h = Math.floor(n / 3600), m = Math.floor(n / 60) % 60, s = String(n % 60).padStart(2, '0');
+    return h ? h + ':' + String(m).padStart(2, '0') + ':' + s : m + ':' + s;
+  };
+  const date = (s) => { const d = new Date(s); return isNaN(d) ? '' : d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.'; };
+  const link = (v) => '#/watch/' + encodeURIComponent(v.id);
+  const info = (v) => [NAME[v.platform], date(v.createdAt), APP.formatBytes(v.bytes)].filter(Boolean).join(' · ');
+  const art = (v) => '<span class="cn-art"><span aria-hidden="true">🎬</span><img src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(v.id) + '&sz=w640" alt="" loading="lazy">' + (v.seconds ? '<em>' + time(v.seconds) + '</em>' : '') + '</span>';
+  const card = (v) => '<a class="cn-card" href="' + link(v) + '">' + art(v) + '<span><strong>' + esc(v.title) + '</strong><small>' + esc(info(v)) + '</small></span></a>';
+  const empty = (icon, title, text, btn) => '<section class="glass cn-empty"><span aria-hidden="true">' + icon + '</span><h2>' + title + '</h2><p>' + text + '</p>' + btn + '</section>';
+  document.addEventListener('error', (e) => { if (e.target.matches && e.target.matches('.cn-art img')) e.target.remove(); }, true);
+
+  function where() {
+    const p = location.hash.slice(2).split('/');
+    let id = ''; try { id = decodeURIComponent(p[1] || ''); } catch (e) { /* 잘못된 주소는 첫 영상으로 */ }
+    return { page: p[0] === 'save' ? 'save' : 'cinema', id: p[0] === 'watch' ? id : '' };
+  }
+
+  /* ── 그리기 ── */
+  function draw() {
+    if (where().page !== 'cinema' || loading && !videos) return;
+    if (!videos) {
+      box.innerHTML = !APP.hasKey()
+        ? empty('🔑', '비밀 키를 입력해 주세요', '이 브라우저에 한 번만 입력하면 저장한 영상을 볼 수 있습니다.', '<button type="button" class="btn-primary" data-a="key">비밀 키 입력</button>')
+        : empty('⚠️', '영상 목록을 불러오지 못했습니다', esc(bad ? bad.message : ''), '<button type="button" class="btn-primary" data-a="reload">다시 불러오기</button>');
+      return;
+    }
+    if (!videos.length) {
+      box.innerHTML = empty('🎬', '아직 저장한 영상이 없습니다', '저장하기에서 "드라이브로"를 누르면 여기에 나타납니다.', '<a class="btn-glass" href="#/save">📥 저장하러 가기</a>');
+      return;
+    }
+    const id = where().id, i = Math.max(0, videos.findIndex((v) => v.id === id)), v = videos[i];
+    // 같은 영상을 보고 있으면 재생이 끊기지 않게 재생 창은 그대로 둡니다
+    if (!$('.cn-player', box)) {
+      box.innerHTML = '<section class="glass cn-player"><div><div class="cn-screen"></div><div class="cn-now"></div></div><aside class="cn-side"><h3>재생 목록 <small></small></h3><div class="cn-list"></div></aside></section>' +
+        '<section class="cn-sec"><p class="kicker">LIBRARY</p><h2>🗂️ 저장한 영상 모두 보기</h2><div class="cn-find"><input type="search" placeholder="제목으로 검색" aria-label="제목으로 검색"><button type="button" class="btn-glass" data-a="reload">🔄 새로고침</button></div><div class="cn-grid"></div></section>';
+      $('.cn-find input', box).value = query;
+      $('.cn-find input', box).oninput = function () { query = this.value; grid(); };
+    }
+    const screen = $('.cn-screen', box);
+    if (screen.dataset.id !== v.id) {
+      screen.dataset.id = v.id;
+      screen.innerHTML = '<iframe title="' + esc(v.title) + '" src="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/preview" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>';
+    }
+    const src = /^https:\/\//.test(v.sourceUrl) ? '<a href="' + esc(v.sourceUrl) + '" target="_blank" rel="noopener noreferrer">원본 게시물 ↗</a>' : '';
+    $('.cn-now', box).innerHTML = '<div><p class="cn-p">' + esc(info(v)) + '</p><h2>' + esc(v.title) + '</h2><p class="cn-links"><a href="https://drive.google.com/file/d/' + encodeURIComponent(v.id) + '/view" target="_blank" rel="noopener noreferrer">드라이브에서 열기 ↗</a>' + src + '</p></div>' +
+      '<div class="cn-btns"><button type="button" class="btn-glass" data-go="' + (i - 1) + '"' + (i ? '' : ' disabled') + '>← 이전</button><button type="button" class="btn-glass" data-go="' + (i + 1) + '"' + (i < videos.length - 1 ? '' : ' disabled') + '>다음 →</button></div>';
+    $('.cn-side small', box).textContent = videos.length + '편';
+    const list = $('.cn-list', box);
+    list.innerHTML = videos.map((x) => '<a class="cn-row" href="' + link(x) + '"' + (x === v ? ' aria-current="true"' : '') + '>' + art(x) + '<span><strong>' + esc(x.title) + '</strong><small>' + (x === v ? '지금 영상' : esc(date(x.createdAt))) + '</small></span></a>').join('');
+    const on = $('[aria-current]', list);
+    list.scrollTop = on.offsetTop - 8;
+    grid();
+  }
+  function grid() {
+    const k = query.trim().toLowerCase(), l = videos.filter((v) => !k || (v.title + ' ' + (NAME[v.platform] || '')).toLowerCase().includes(k));
+    $('.cn-grid', box).innerHTML = l.length ? l.map(card).join('') : '<p>맞는 영상이 없습니다. 검색어를 줄여 보세요.</p>';
+  }
+
+  /* ── 불러오기 ── */
+  const take = (list) => { videos = list.map((v) => Object.assign({}, v, { title: titleOf(v) })); };
+  async function load() {
+    if (loading) return;
+    if (!APP.hasKey()) { videos = null; draw(); return; }
+    loading = true; bad = null;
+    if (!videos) { try { const c = JSON.parse(localStorage.getItem(CACHE)); if (Array.isArray(c)) take(c); } catch (e) { /* 저장된 목록 없음 */ } }
+    let loader = null;
+    if (videos) draw();
+    else {
+      box.innerHTML = '<div class="cn-load"><div></div></div>';
+      loader = LUI.syncLoader($('.cn-load div', box), [[0, '드라이브에 연결하는 중', '잠시만 기다려 주세요'], [1500, '영상 목록을 불러오는 중', '제목 · 길이 · 날짜'], [6000, '조금만 더 기다려 주세요', '영상이 많으면 시간이 걸립니다']], ['상영 준비를 마쳤습니다', '방금 · 최신 상태']);
+    }
+    try {
+      const r = await APP.api('library');
+      take(r.videos); fresh = true;
+      try { localStorage.setItem(CACHE, JSON.stringify(r.videos)); } catch (e) { /* 다음에 다시 불러옵니다 */ }
+    } catch (e) {
+      bad = /알 수 없는 요청/.test(e.message) ? new Error('Apps Script에 새 백엔드 코드를 넣고 새 버전으로 배포해야 상영관이 열립니다.') : e;
+      if (!APP.hasKey()) { videos = null; try { localStorage.removeItem(CACHE); } catch (x) { /* 무시 */ } }
+    }
+    if (loader) await (bad ? loader.fail() : loader.done());
+    loading = false;
+    if (bad && videos) APP.toast.show(bad.message, { type: 'err' });
+    draw();
+  }
+
+  /* ── 화면 전환 ── */
+  function route() {
+    const w = where();
+    $('#page-cinema').hidden = w.page !== 'cinema';
+    $('#page-save').hidden = w.page !== 'save';
+    setMenu(w.page);
+    document.title = (w.page === 'save' ? '저장하기' : '상영관') + ' · 링크 저장소';
+    if (w.page === 'save') { // 화면을 떠나면 재생을 멈춥니다
+      const s = $('.cn-screen', box);
+      if (s) { s.innerHTML = ''; delete s.dataset.id; }
+    } else if (fresh) draw(); else { draw(); load(); }
+  }
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.go) location.hash = link(videos[+b.dataset.go]);
+    if (b.dataset.a === 'reload') { b.disabled = true; await load(); b.disabled = false; }
+    if (b.dataset.a === 'key' && await APP.askKey()) load();
+  });
+  window.addEventListener('hashchange', () => { route(); window.scrollTo(0, 0); });
+  route();
+
+  return { stale() { fresh = false; } };
+})();

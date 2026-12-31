@@ -422,5 +422,82 @@ window.LUI = (function () {
     return { show: show };
   }
 
-  return { floatField: floatField, morphButton: morphButton, select: select, progressButton: progressButton, toaster: toaster };
+  /* ── Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#039 — 미끄러지는 알약을 상단 메뉴에 연결 */
+  function menu(root) {
+    var pill = root.querySelector('.u039-pill'), first = true;
+    function move(animate) {
+      var t = root.querySelector('[aria-current="page"]');
+      pill.style.opacity = t ? 1 : 0;
+      if (!t) return;
+      if (!animate) pill.style.transition = 'none';
+      pill.style.setProperty('--x', t.offsetLeft + 'px');
+      pill.style.setProperty('--w', t.offsetWidth + 'px');
+      if (!animate) { void pill.offsetWidth; pill.style.transition = ''; }
+    }
+    window.addEventListener('resize', function () { move(false); });
+    if (document.fonts) document.fonts.ready.then(function () { move(false); });
+    return function (page) {
+      root.querySelectorAll('.u039-tab').forEach(function (a) {
+        if (a.dataset.p === page) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+      move(!first); first = false;
+    };
+  }
+
+  /* ── Lucian UX/UI Prompt #080 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#080 — 동기화 로더(궤도). device.yulpo.es.kr과 같은 구성, 단계 문구만 바꿔 씁니다 */
+  function syncLoader(root, STEPS, END) {
+    root.className = 'ux u080';
+    root.innerHTML = '<div class="u080-sys" aria-hidden="true"><div class="u080-o" style="--d:210px;--t:-18deg"></div><div class="u080-o" style="--d:150px;--t:24deg"></div><div class="u080-o" style="--d:100px;--t:-58deg"></div><span class="u080-wave"></span><span class="u080-core"><svg viewBox="0 0 34 34"><path d="M9 17.5l5.5 5.5L25.5 12"/></svg></span></div><div class="u080-msg" role="status" aria-live="polite"><div class="u080-t"><b>' + STEPS[0][1] + '</b></div><p class="u080-sub">' + STEPS[0][2] + '</p></div>';
+    const tWrap = root.querySelector('.u080-t'), sub = root.querySelector('.u080-sub');
+    const rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let state = 'run', step = -1;
+    let t0 = performance.now();
+    const sys = root.querySelector('.u080-sys'), core = root.querySelector('.u080-core');
+    const O = [[105, -18, 5.5, '#22C3A6', 12], [75, 24, 3.6, '#FF6B8B', 10], [50, -58, 2.2, '#FFB547', 9]];
+    const planets = [];
+    O.forEach((o, i) => {
+      [0, Math.PI].forEach((ph, k) => {
+        const p = document.createElement('i');
+        p.className = 'u080-p';
+        p.style.setProperty('--c', o[3]); p.style.setProperty('--s', (k ? o[4] - 4 : o[4]) + 'px');
+        if (k) p.style.opacity = '.7';
+        sys.insertBefore(p, core);
+        planets.push({ el: p, o: o, ph: ph + i });
+      });
+    });
+    let orbitT = 0, lastF = performance.now();
+    function orbit(now) {
+      if (!root.isConnected) return;
+      if (state === 'run' && !rm) orbitT += (now - lastF) / 1000;
+      lastF = now;
+      planets.forEach(p => {
+        const o = p.o, a = p.ph + orbitT * Math.PI * 2 / o[2], tl = o[1] * Math.PI / 180;
+        const x = Math.cos(a) * o[0], y = Math.sin(a) * o[0] * 0.38;
+        const rx = x * Math.cos(tl) - y * Math.sin(tl), ry = x * Math.sin(tl) + y * Math.cos(tl);
+        p.el.style.transform = 'translate(' + (115 + rx).toFixed(1) + 'px,' + (100 + ry).toFixed(1) + 'px)';
+        p.el.style.zIndex = Math.sin(a) < 0 ? 0 : 2;
+      });
+      if (state === 'run') requestAnimationFrame(orbit);
+    }
+    function title(txt) {
+      const old = tWrap.querySelector('b:not(.out)'), b = document.createElement('b');
+      b.textContent = txt; b.className = 'in';
+      tWrap.appendChild(b); void b.offsetWidth; b.className = '';
+      if (old) { old.className = 'out'; setTimeout(() => old.remove(), 450); }
+    }
+    function tick(now) {
+      if (state !== 'run' || !root.isConnected) return;
+      const el = now - t0; let s = 0;
+      STEPS.forEach((x, i) => { if (el >= x[0]) s = i; });
+      if (s !== step) { if (step !== -1) title(STEPS[s][1]); step = s; sub.textContent = STEPS[s][2]; }
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick); requestAnimationFrame(orbit);
+    return {
+      done: function () { if (state !== 'run') return; state = 'done'; root.classList.add('is-done'); title(END[0]); sub.textContent = END[1]; return new Promise(function (r) { setTimeout(r, rm ? 200 : 950); }); },
+      fail: function () { state = 'fail'; root.classList.add('is-fail'); title('불러오지 못했습니다'); sub.textContent = '잠시 뒤 다시 시도해 주세요'; return new Promise(function (r) { setTimeout(r, 1200); }); },
+    };
+  }
+
+  return { menu: menu, syncLoader: syncLoader, floatField: floatField, morphButton: morphButton, select: select, progressButton: progressButton, toaster: toaster };
 })();

@@ -7,6 +7,7 @@
  *   action: 'analyze'  { key, url }                                  → 게시물 분석, 저장 가능한 항목 목록
  *   action: 'download' { key, mediaUrl, platform, type, sourceUrl }  → 파일 받기(작으면 GAS가 대신 받아 base64로, 크면 원본 링크)
  *   action: 'drive'    { key, mediaUrl, platform, type, sourceUrl }  → 구글 드라이브에 바로 저장(큰 영상도 조각으로 나눠 올림)
+ *   action: 'library'  { key }                                       → 저장 폴더의 영상 목록(상영관)
  *   action: 'stats'    { key }                                       → 오늘 사용량
  */
 
@@ -55,6 +56,8 @@ function doPost(e) {
         return json_(download_(ip, body));
       case 'drive':
         return json_(saveToDrive_(ip, body));
+      case 'library':
+        return json_({ ok: true, videos: library_() });
       case 'stats':
         return json_({ ok: true, stats: stats_(ip) });
       // ── PC 도우미용 (YouTube 영상) ──
@@ -346,6 +349,43 @@ function header_(headers, name) {
 
 function formatMiB_(n) {
   return n == null ? '?' : (n / 1024 / 1024).toFixed(1) + ' MiB';
+}
+
+/* ───────────────────────── 상영관 ───────────────────────── */
+
+/** 저장 폴더에 바로 들어 있는 영상을 최신순으로 돌려줍니다. 공유 설정은 바꾸지 않습니다. */
+function library_() {
+  const q = "'" + driveFolder_().getId() + "' in parents and trashed = false and mimeType contains 'video/'";
+  const fields = 'nextPageToken,files(id,name,size,createdTime,videoMediaMetadata(durationMillis))';
+  const token = ScriptApp.getOAuthToken();
+  let files = [], page = '';
+  do {
+    const res = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files?pageSize=200&orderBy=createdTime%20desc' +
+      '&supportsAllDrives=true&includeItemsFromAllDrives=true&q=' + encodeURIComponent(q) + '&fields=' + encodeURIComponent(fields) +
+      (page ? '&pageToken=' + encodeURIComponent(page) : ''), { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('드라이브 영상 목록을 읽지 못했어요 (HTTP ' + res.getResponseCode() + ').');
+    const o = JSON.parse(res.getContentText());
+    files = files.concat(o.files || []);
+    page = o.nextPageToken || '';
+  } while (page && files.length < 1000);
+
+  // PC 도우미로 받은 영상은 queue 시트에서 원래 게시물 주소를 찾습니다
+  const source = {};
+  const sh = book_().getSheetByName('queue');
+  if (sh) queueRows_(sh).forEach(r => {
+    const m = /\/d\/([\w-]+)/.exec(String(r[Q.FILE - 1]));
+    if (m) source[m[1]] = String(r[Q.URL - 1]);
+  });
+
+  return files.map(f => {
+    const url = source[f.id] || '';
+    const src = SOURCE_HOSTS.find(s => s.re.test(hostOf_(url)));
+    return {
+      id: f.id, name: f.name, bytes: Number(f.size) || 0, createdAt: f.createdTime,
+      seconds: Math.round(Number((f.videoMediaMetadata || {}).durationMillis || 0) / 1000),
+      sourceUrl: url, platform: src ? src.platform : (/^(instagram|threads|facebook|youtube)_/.exec(f.name) || [])[1] || '',
+    };
+  });
 }
 
 /* ───────────────────────── 사용량 (구글 시트) ───────────────────────── */
