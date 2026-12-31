@@ -184,6 +184,15 @@ window.CINEMA = (() => {
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('cn-fill')) closeFull(); });
 
+  // 영상관 안에서 열렸을 때는 바깥 화면도 함께 펼치도록 알려 줍니다
+  if (root.classList.contains('embed')) {
+    let was = false;
+    new MutationObserver(() => {
+      const on = root.classList.contains('cn-fill');
+      if (on !== was) { was = on; window.parent.postMessage({ linkSaver: 'fill', on }, 'https://movie.cap89.com'); }
+    }).observe(root, { attributes: true, attributeFilter: ['class'] });
+  }
+
   /* ── 화면 전환 ── */
   function route() {
     const w = where();

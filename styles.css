@@ -213,6 +213,17 @@ dialog code { font-size: 13px; background: #e8eefc; padding: 1px 6px; border-rad
 @media (max-width: 1024px) { .cn-player { grid-template-columns: minmax(0, 1fr); } .cn-list { max-height: 380px; } }
 @media (max-width: 600px) { .cn-player { padding: 12px; } .cn-now { flex-direction: column; } .cn-btns { order: -1; width: 100%; } .cn-btns > * { flex: 1 1 auto; } }
 
+/* 온라인 영상관(movie.cap89.com)의 '링크 저장소' 메뉴 안에서 열릴 때: 겹치는 머리말과 배경을 뺍니다 */
+.embed, .embed body { background: transparent; }
+.embed :is(.blobs, .brand, .foot, .cn-hero, .hero h1, .hero .eyebrow) { display: none; }
+.embed .wrap { width: auto; max-width: none; padding-left: 24px; padding-right: 24px; }
+.embed .top { padding-top: 6px; }
+.embed .menu.u039 { margin-left: 0; }
+.embed .page { padding-top: 12px; padding-bottom: 32px; }
+.embed .hero { margin-bottom: 18px; }
+.embed.cn-fill, .embed.cn-fill body { background: #000; }
+@media (max-width: 760px) { .embed .wrap { padding-left: 16px; padding-right: 16px; } .embed .top { flex-wrap: nowrap; gap: 10px; } .embed .menu.u039 { order: 0; } .embed .drive-link { padding: 0 12px; font-size: 13px; } }
+
 @media (prefers-reduced-motion: reduce) {
   .blobs i, .page, .result { animation: none; }
 }
