@@ -213,6 +213,9 @@ dialog code { font-size: 13px; background: #e8eefc; padding: 1px 6px; border-rad
 @media (max-width: 1024px) { .cn-player { grid-template-columns: minmax(0, 1fr); } .cn-list { max-height: 380px; } }
 @media (max-width: 600px) { .cn-player { padding: 12px; } .cn-now { flex-direction: column; } .cn-btns { order: -1; width: 100%; } .cn-btns > * { flex: 1 1 auto; } }
 
+.cn-re { margin-left: auto; padding: 4px 10px; border: 1px solid var(--hairline); border-radius: 999px; background: rgba(255, 255, 255, .8); color: var(--primary); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; white-space: nowrap; } .cn-re:disabled { opacity: .5; cursor: wait; }
+.cn-links { align-items: center; } .cn-reg { padding: 6px 14px; border: 0; border-radius: 999px; background: var(--primary); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; } .cn-reg:hover { background: var(--primary-hover); } :is(.cn-re, .cn-reg):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
 /* 온라인 영상관(movie.cap89.com)의 '링크 저장소' 메뉴 안에서 열릴 때: 겹치는 머리말과 배경을 뺍니다 */
 .embed, .embed body { background: transparent; }
 .embed :is(.blobs, .brand, .foot, .cn-hero, .hero h1, .hero .eyebrow) { display: none; }

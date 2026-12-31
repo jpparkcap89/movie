@@ -201,9 +201,10 @@
       try {
         const r = await api('queue', { url: item.url, title: current.title });
         btn.finish('대기열에 추가됨');
+        if (window.CINEMA) CINEMA.expect(); // 도우미가 올리면 상영관 목록에 저절로 나타납니다
         setStatus(r.duplicate
           ? '이미 대기열에 있는 영상입니다. PC 도우미가 처리하면 드라이브 폴더에 올라옵니다.'
-          : '대기열에 넣었습니다. PC가 켜져 있으면 1~2분 안에 드라이브 폴더에 올라옵니다.');
+          : '대기열에 넣었습니다. PC가 켜져 있으면 받기가 끝나는 대로 드라이브에 올라오고, 이 화면을 켜 두면 알려 드립니다.');
         toast.show('PC 도우미 대기열에 추가했습니다');
       } catch (err) {
         btn.fail();
